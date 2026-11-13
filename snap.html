@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>AI융합실 구축 사업 (사본)</title>
+<!--
+  AI융합실 구축 사업 외부 공유 사본 — 껍데기 페이지 (서대전고 교육정보부)
+  이 파일에는 내용이 없습니다. 주소 뒤 #k=<키> 로 학교 웹앱(Apps Script)에서 사본 조각을
+  로그인 정보 없이(credentials: omit) 받아 화면을 만듭니다. 키가 없거나 끊긴 링크면 안내만 보입니다.
+  구글 웹앱 주소를 직접 열면 다른 계정으로 로그인한 브라우저에서 「현재 파일을 열 수 없습니다」가 뜨는 문제를 피하려는 것.
+-->
+<style>
+  :root{--bg:#f7f6f3; --ink:#2b2a27; --muted:#6b6862; --bar:#fdf3dc; --bar-line:#e9cf8f; --bar-ink:#5c4410; --bar-strong:#3d2c05; --sub:#7a6122}
+  @media (prefers-color-scheme: dark){ :root{--bg:#1c1b19; --ink:#ece9e3; --muted:#a8a49c; --bar:#3a301a; --bar-line:#5c4a22; --bar-ink:#f0dca8; --bar-strong:#fff1cc; --sub:#d9c28a} }
+  *{box-sizing:border-box}
+  html,body{margin:0; height:100%; font-family:-apple-system,"Segoe UI","Apple SD Gothic Neo","Malgun Gothic",sans-serif; color:var(--ink); background:var(--bg); word-break:keep-all}
+  body{display:flex; flex-direction:column}
+  #bar{flex:none; display:flex; flex-wrap:wrap; align-items:center; gap:4px 12px; padding:9px 16px; background:var(--bar); border-bottom:1px solid var(--bar-line); color:var(--bar-ink); font-size:.9rem; line-height:1.5}
+  #bar b{color:var(--bar-strong)}
+  #bar .sub{font-size:.8rem; color:var(--sub)}
+  #box{flex:1; position:relative}
+  #frame{position:absolute; inset:0; width:100%; height:100%; border:0; background:#fff; display:none}
+  #msg{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; text-align:center; padding:16px; color:var(--muted); font-size:.95rem; line-height:1.7}
+</style>
+</head>
+<body>
+<div id="bar">
+  <span id="bar-main">📌 서대전고등학교 AI융합실 구축 사업 사본</span>
+  <span class="sub">이후에 바뀐 내용은 반영되지 않습니다 · 보기 전용</span>
+</div>
+<div id="box">
+  <div id="msg">사본을 불러오는 중…</div>
+  <iframe id="frame" title="AI융합실 구축 사업 사본"></iframe>
+</div>
+<script>
+(function(){
+  var DEPLOY = 'AKfycbzAPjgj3tsBl1GKYCsDgMpP4WDGVA00zxZ9F8ydYU7uicjvj-SLgZLNv07f6L2MCRST';  // 학교 웹앱(동기화용 배포)
+  var q = {}; location.hash.replace(/^#/, '').split('&').forEach(function(p){ var i = p.indexOf('='); if(i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  var key = q.k || '', api = 'https://script.google.com/macros/s/' + (q.d || DEPLOY) + '/exec';
+  var msg = document.getElementById('msg'), frame = document.getElementById('frame');
+  function say(t){ msg.textContent = t; }
+  if(!/^[A-Za-z0-9_-]{20,}$/.test(key)){ say('주소가 올바르지 않습니다. 받은 링크 전체를 그대로 열어 주세요.'); return; }
+  function get(i, kind, tries){
+    return fetch(api + '?s=' + encodeURIComponent(key) + '&i=' + i, {credentials: 'omit', cache: 'no-store'})
+      .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return kind === 'json' ? r.json() : r.text(); })
+      .catch(function(e){ if(tries > 1) return new Promise(function(ok){ setTimeout(ok, 1500); }).then(function(){ return get(i, kind, tries - 1); }); throw e; });
+  }
+  get('info', 'json', 3).then(function(info){
+    if(!info.ok){ say('링크가 만료되었거나 끊긴 주소입니다. 보내 준 분께 새 링크를 요청해 주세요.'); return; }
+    var bm = document.getElementById('bar-main');
+    bm.textContent = '📌 이 페이지는 ';
+    var b = document.createElement('b'); b.textContent = info.at + ' 기준'; bm.appendChild(b);
+    bm.appendChild(document.createTextNode('으로 편집된 사본입니다.'));
+    document.title = 'AI융합실 구축 사업 (' + info.at + ' 기준 사본)';
+    var parts = new Array(info.n), done = 0, next = 0;
+    return new Promise(function(resolve, reject){
+      function worker(){
+        if(next >= info.n) return Promise.resolve();
+        var i = next++;
+        return get(i, 'text', 4).then(function(t){
+          if(!t) throw new Error('빈 조각 ' + i);
+          parts[i] = t; done++; say('사본을 불러오는 중… ' + Math.round(done / info.n * 100) + '%');
+          return worker();
+        });
+      }
+      var ws = []; for(var w = 0; w < Math.min(6, info.n); w++) ws.push(worker());
+      Promise.all(ws).then(resolve, reject);
+    }).then(function(){
+      frame.addEventListener('load', function(){ msg.style.display = 'none'; frame.style.display = 'block'; }, {once: true});
+      frame.srcdoc = parts.join('');
+    });
+  }).catch(function(e){ say('불러오기에 실패했습니다. 잠시 뒤 새로고침해 주세요. (' + (e && e.message || e) + ')'); });
+})();
+</script>
+</body>
+</html>
