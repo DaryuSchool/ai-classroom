@@ -33,12 +33,13 @@
 </div>
 <div id="box">
   <div id="msg">사본을 불러오는 중…</div>
-  <iframe id="frame" title="AI융합실 구축 사업 사본"></iframe>
+  <iframe id="frame" title="AI융합실 구축 사업 사본" allow="fullscreen" allowfullscreen></iframe>
 </div>
 <script>
 (function(){
   var DEPLOY = 'AKfycbz_xP8qpB46RdvaSrylougLvCK7P0NhyzOXPDwtr7Xreqtn9nkU5v_OzXR6w443G0a-';  // 학교 웹앱(동기화용 배포)
   var q = {}; location.hash.replace(/^#/, '').split('&').forEach(function(p){ var i = p.indexOf('='); if(i > 0) q[p.slice(0, i)] = decodeURIComponent(p.slice(i + 1)); });
+  var deck = q.v === 'deck';  // 주소 끝에 &v=deck 이 있으면 사본 안의 발표 슬라이드만 연다
   var key = q.k || '', api = 'https://script.google.com/macros/s/' + (q.d || DEPLOY) + '/exec';
   var msg = document.getElementById('msg'), frame = document.getElementById('frame');
   function say(t){ msg.textContent = t; }
@@ -48,13 +49,34 @@
       .then(function(r){ if(!r.ok) throw new Error('HTTP ' + r.status); return kind === 'json' ? r.json() : r.text(); })
       .catch(function(e){ if(tries > 1) return new Promise(function(ok){ setTimeout(ok, 1500); }).then(function(){ return get(i, kind, tries - 1); }); throw e; });
   }
+  function show(html){
+    frame.addEventListener('load', function(){ msg.style.display = 'none'; frame.style.display = 'block'; try{ frame.contentWindow.focus(); }catch(e){} }, {once: true});
+    frame.srcdoc = html;
+  }
+  // 발표 슬라이드는 사본 맨 끝에 들어 있어 뒤쪽 조각만 받는다
+  function openDeck(n){
+    var parts = {}, done = 0;
+    function load(from, to){
+      var ws = []; for(var i = from; i < to; i++) (function(i){ ws.push(get(i, 'text', 4).then(function(t){ parts[i] = t; done++; say('발표 슬라이드를 불러오는 중… ' + done + '/' + (n - from)); })); })(i);
+      return Promise.all(ws).then(function(){
+        var s = ''; for(var i = from; i < n; i++) s += parts[i];
+        var mark = '<script type="text/plain" id="deck-b64">', a = s.lastIndexOf(mark);
+        if(a < 0){ if(from === 0) throw new Error('이 사본에는 발표 슬라이드가 없습니다'); return load(Math.max(0, from - 6), from); }
+        var bin = atob(s.slice(a + mark.length, s.indexOf('<', a + mark.length)).trim()), b = new Uint8Array(bin.length);
+        for(var k = 0; k < bin.length; k++) b[k] = bin.charCodeAt(k);
+        show(new TextDecoder('utf-8').decode(b));
+      });
+    }
+    return load(Math.max(0, n - 10), n);
+  }
   get('info', 'json', 3).then(function(info){
     if(!info.ok){ say('링크가 만료되었거나 끊긴 주소입니다. 보내 준 분께 새 링크를 요청해 주세요.'); return; }
     var bm = document.getElementById('bar-main');
     bm.textContent = '📌 이 페이지는 ';
     var b = document.createElement('b'); b.textContent = info.at + ' 기준'; bm.appendChild(b);
     bm.appendChild(document.createTextNode('으로 편집된 사본입니다.'));
-    document.title = 'AI융합실 구축 사업 (' + info.at + ' 기준 사본)';
+    document.title = (deck ? 'AI융합실 구축 과정 발표 (' : 'AI융합실 구축 사업 (') + info.at + ' 기준 사본)';
+    if(deck) return openDeck(info.n);
     var parts = new Array(info.n), done = 0, next = 0;
     return new Promise(function(resolve, reject){
       function worker(){
@@ -69,8 +91,7 @@
       var ws = []; for(var w = 0; w < Math.min(6, info.n); w++) ws.push(worker());
       Promise.all(ws).then(resolve, reject);
     }).then(function(){
-      frame.addEventListener('load', function(){ msg.style.display = 'none'; frame.style.display = 'block'; }, {once: true});
-      frame.srcdoc = parts.join('');
+      show(parts.join(''));
     });
   }).catch(function(e){ say('불러오기에 실패했습니다. 잠시 뒤 새로고침해 주세요. (' + (e && e.message || e) + ')'); });
 })();
